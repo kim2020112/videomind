@@ -13,7 +13,7 @@ function connection() {
     id: 'c1',
     name: 'Gateway',
     api_format: 'openai',
-    api_key: '******cret',
+    api_key: 'sk-t******cret',
     base_url: 'https://gateway.example.com/v1',
     models_url: '',
     discovery_url: '',
@@ -49,6 +49,61 @@ async function openSettings(fetchResponse) {
 }
 
 describe('AdminSettings', () => {
+  it('connects on-demand key reveal to the editor and preserves the saved key on submit', async () => {
+    const configured = connection()
+    const wrapper = await openSettings(response({
+      connections: [configured],
+      active: { connection_id: 'c1', model_id: 'm1' },
+      platforms: {},
+    }))
+    const editButton = document.querySelector('button[aria-label="编辑连接"]')
+    expect(editButton).not.toBeNull()
+    editButton.click()
+    await nextTick()
+    const form = wrapper.getComponent(ConnectionForm)
+    expect(form.get('input[name="api_key"]').element.value).toBe('sk-t******cret')
+    expect(global.fetch.mock.calls.some(([url]) => url.endsWith('/api-key'))).toBe(false)
+
+    global.fetch.mockResolvedValueOnce(response({ api_key: 'sk-test-original-secret' }))
+    await form.get('button[aria-label="显示 API Key"]').trigger('click')
+    await flushPromises()
+    expect(global.fetch).toHaveBeenLastCalledWith('/api/admin/ai-config/connections/c1/api-key', expect.objectContaining({ cache: 'no-store' }))
+    expect(form.get('input[name="api_key"]').element.value).toBe('sk-test-original-secret')
+
+    global.fetch.mockResolvedValueOnce(response({
+      connection: configured,
+      active: { connection_id: 'c1', model_id: 'm1' },
+    }))
+    await form.get('form').trigger('submit')
+    await flushPromises()
+    const [url, options] = global.fetch.mock.calls.at(-1)
+    expect(url).toBe('/api/admin/ai-config/connections/c1')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body).api_key).toBe('')
+    expect(wrapper.findComponent(ConnectionForm).exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('closes after viewing a key without prompting to discard unsaved changes', async () => {
+    const wrapper = await openSettings(response({
+      connections: [connection()],
+      active: { connection_id: 'c1', model_id: 'm1' },
+      platforms: {},
+    }))
+    const editButton = document.querySelector('button[aria-label="编辑连接"]')
+    editButton.click()
+    await nextTick()
+    global.fetch.mockResolvedValueOnce(response({ api_key: 'sk-test-original-secret' }))
+    await wrapper.getComponent(ConnectionForm).get('button[aria-label="显示 API Key"]').trigger('click')
+    await flushPromises()
+    document.querySelector('[aria-label="关闭通用配置"]').click()
+    await nextTick()
+
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(document.body.textContent).not.toContain('放弃未保存的修改？')
+    wrapper.unmount()
+  })
+
   it('routes Escape through discard confirmation when the form is dirty', async () => {
     const wrapper = await openSettings(response({ connections: [], active: {} }))
     document.querySelector('.add-button').click()

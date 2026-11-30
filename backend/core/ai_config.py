@@ -293,7 +293,20 @@ def get_effective_model() -> str:
 
 
 def mask_api_key(key: str) -> str:
-    return "****" if len(key or "") <= 4 else "*" * (len(key) - 4) + key[-4:]
+    if not key:
+        return ""
+    if len(key) <= 2:
+        return "******"
+    visible = 4 if len(key) > 8 else 1
+    return f"{key[:visible]}******{key[-visible:]}"
+
+
+def get_connection_api_key(connection_id: str) -> str:
+    """Read a saved key only for the explicit administrator reveal endpoint."""
+    connection = _find_connection(connection_id)
+    if not connection:
+        raise ValueError("连接不存在")
+    return connection.get("api_key", "")
 
 
 def _public_connection(connection: dict) -> dict:

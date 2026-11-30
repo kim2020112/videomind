@@ -47,6 +47,38 @@ describe('useAdminConfig', () => {
     }))
   })
 
+  it('reads a key on demand using admin credentials and never stores plaintext in the connection list', async () => {
+    global.fetch.mockResolvedValueOnce(response({ api_key: 'sk-test-original-secret' }))
+    const { useAdminConfig } = await import('./useAdminConfig.js')
+    const api = useAdminConfig()
+    const configured = { ...configuredConnection(), api_key: 'sk-t******cret' }
+    api.connections.value = [configured]
+
+    await expect(api.revealApiKey('connection/with space')).resolves.toBe('sk-test-original-secret')
+
+    expect(global.fetch).toHaveBeenCalledExactlyOnceWith(
+      '/api/admin/ai-config/connections/connection%2Fwith%20space/api-key',
+      expect.objectContaining({
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: expect.objectContaining({ Authorization: 'Bearer admin-window-session' }),
+      }),
+    )
+    expect(api.connections.value).toEqual([configured])
+    expect(api.notification.value).toBeNull()
+  })
+
+  it('reports denied reveal requests without changing stored connection data', async () => {
+    global.fetch.mockResolvedValueOnce(response({ detail: '需要管理员权限' }, false))
+    const { useAdminConfig } = await import('./useAdminConfig.js')
+    const api = useAdminConfig()
+    api.connections.value = [{ ...configuredConnection(), api_key: 'sk-t******cret' }]
+
+    await expect(api.revealApiKey('c1')).rejects.toThrow('需要管理员权限')
+    expect(api.connections.value[0].api_key).toBe('sk-t******cret')
+  })
+
   it('expires success at 3 seconds and errors at 8 seconds', async () => {
     vi.useFakeTimers()
     const connection = configuredConnection()

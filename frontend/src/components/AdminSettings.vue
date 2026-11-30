@@ -174,6 +174,7 @@ function handleNotificationFocusOut(event) {
       v-if="editing !== undefined"
       :connection="editing"
       :pending="api.pending"
+      :reveal-api-key="api.revealApiKey"
       :discovery-result="discoveryResult"
       :discovery-error="discoveryError"
       @dirty-change="formDirty = $event"

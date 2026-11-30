@@ -34,8 +34,8 @@ export function useAdminConfig() {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
 
-  async function request(path, method = 'GET', body) {
-    const response = await fetch(`/api/admin/ai-config${path}`, options(method, body))
+  async function request(path, method = 'GET', body, requestOptions = {}) {
+    const response = await fetch(`/api/admin/ai-config${path}`, { ...options(method, body), ...requestOptions })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(data.detail || '请求失败，请重试')
     return data
@@ -148,6 +148,12 @@ export function useAdminConfig() {
     }
   }
 
+  async function revealApiKey(id) {
+    const data = await request(`/connections/${encodeURIComponent(id)}/api-key`, 'GET', undefined, { cache: 'no-store' })
+    if (typeof data.api_key !== 'string') throw new Error('无法读取 API Key，请重试')
+    return data.api_key
+  }
+
   async function saveConnection(payload, id = '') {
     if (pending.save) return null
     pending.save = true
@@ -256,6 +262,7 @@ export function useAdminConfig() {
     fetchConnections,
     fetchProviders: fetchConnections,
     discoverModels,
+    revealApiKey,
     saveConnection,
     deleteConnection,
     refreshConnection,

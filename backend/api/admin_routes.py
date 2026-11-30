@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from api.security import require_admin
@@ -73,6 +73,17 @@ async def discover(req: DiscoverRequest, request: Request):
     require_admin(request)
     return _bad_request(ai_config.discover_models, req.api_format, req.api_key, req.base_url,
                         req.models_url, req.connection_id)
+
+
+@router.get("/ai-config/connections/{connection_id}/api-key")
+async def get_connection_api_key(connection_id: str, request: Request, response: Response):
+    require_admin(request)
+    try:
+        api_key = ai_config.get_connection_api_key(connection_id)
+    except ValueError as error:
+        raise HTTPException(404, str(error)) from error
+    response.headers["Cache-Control"] = "no-store"
+    return {"api_key": api_key}
 
 
 @router.post("/ai-config/connections")

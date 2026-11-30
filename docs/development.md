@@ -41,6 +41,8 @@ cp backend/.env.example backend/.env
 
 管理员页面通过 `/api/admin/ai-config` 管理持久化在 `AI_CONFIG_PATH` 的运行时连接。版本 3 配置以 `connections` 保存每个连接的协议、规范化 Base URL、模型发现地址、模型目录和 `primary_model_id`；响应中的 API Key 会脱敏。
 
+编辑连接时，API Key 默认按长度脱敏：大于 8 字符显示首尾各 4 字符，3–8 字符显示首尾各 1 字符，1–2 字符完全遮罩；遮罩部分固定为 `******`。管理员点击眼睛按钮后，通过 `GET /api/admin/ai-config/connections/{connection_id}/api-key` 按需读取明文；该接口校验管理员权限并返回 `Cache-Control: no-store`，前端请求也禁用缓存。再次点击或关闭编辑表单后恢复脱敏显示。仅查看密钥或重新粘贴原遮罩不会修改密钥；输入新值可替换，留空保存会保留原密钥，未修改时不回传原密钥。
+
 模型将来源/发现状态（`manual`、`available`、`not_returned`）与连通性测试状态（`untested`、`passed`、`failed`）分开保存。刷新目录不会删除手动模型或覆盖既有测试结果。第一个新连接会成为全局生效连接；编辑非当前连接只更新它自己的主力模型。切换模型会在同一保存操作中更新连接主力模型与全局 active 模型。
 
 旧的单模型或服务商分组配置会在读取时归一化为版本 3，并在下一次成功保存时写回新结构。没有运行时连接时，管理员会看到只读的 `.env` 兜底连接。
